@@ -18,11 +18,11 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2563EB?labelColor=15131C" alt="License: Apache-2.0"></a>
-  <a href="charts/postqueen/Chart.yaml"><img src="https://img.shields.io/badge/chart-1.1.15-0EA5E9?labelColor=15131C&logo=helm&logoColor=white" alt="Chart version 1.1.15"></a>
+  <a href="charts/postqueen/Chart.yaml"><img src="https://img.shields.io/badge/chart-1.1.16-0EA5E9?labelColor=15131C&logo=helm&logoColor=white" alt="Chart version 1.1.16"></a>
 </p>
 
 <p align="center">
-  <a href="https://docs.postqueen.ai/agents/grok-bot"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/announce-dark.png"><img src="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/announce-light.png" width="100%" alt="New: connect Grok Bot, Muse, ChatGPT, Claude or any AI agent to your socials."></picture></a>
+  <a href="https://docs.postqueen.ai/agents/grok-bot"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/announce-dark.png"><img src="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/announce-light.png" width="100%" alt="Connect Grok Bot, Muse, ChatGPT, Claude or any AI agent to your socials."></picture></a>
 </p>
 
 <p align="center">
@@ -34,11 +34,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GkhanKINAY/postqueen-helmchart/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/star-dark.png"><img src="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/star-light.png" width="380" alt="Like PostQueen? Star the repo. It helps others find it."></picture></a>
+  <a href="https://github.com/GkhanKINAY/postqueen-helmchart"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/star-dark.png"><img src="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/star-light.png" width="380" alt="Like PostQueen? Star the repo. It helps others find it."></picture></a>
 </p>
 
 <p align="center">
-  <a href="https://docs.postqueen.ai/agents/overview"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/works-dark.png"><img src="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/works-light.png" width="100%" alt="Use the agent you already have: Grok Bot (new), Muse (new), OpenClaw, Hermes, Claude, ChatGPT, Grok, Perplexity, Claude Code, Codex, Cursor, Gemini CLI, VS Code, Devin Desktop, Zed, NanoClaw, Paperclip and any MCP app. Posts to 30+ networks."></picture></a>
+  <a href="https://docs.postqueen.ai/agents/overview"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/works-dark.png"><img src="https://raw.githubusercontent.com/GkhanKINAY/postqueen-app/main/.github/assets/showcase/works-light.png" width="100%" alt="Use the agent you already have: Grok Bot, Muse, OpenClaw, Hermes, Claude, ChatGPT, Grok, Perplexity, Claude Code, Codex, Cursor, Gemini CLI, VS Code, Devin Desktop, Zed, NanoClaw, Paperclip and any MCP app. Posts to 30+ networks."></picture></a>
 </p>
 
 
@@ -98,7 +98,7 @@ Then install it:
 
 ```bash
 helm install postqueen oci://ghcr.io/gkhankinay/postqueen-helmchart/charts/postqueen-app \
-  --version 1.1.15 -f my-values.yaml
+  --version 1.1.16 -f my-values.yaml
 ```
 
 `PRISMA_MIGRATE: "true"` is for a new, empty database. On a release that already has data, leave it out until you have followed [Switching to migrations](#switching-to-migrations).
@@ -145,9 +145,10 @@ Every key under `env` and `secrets` becomes an environment variable in the app, 
 
 ```bash
 helm upgrade postqueen oci://ghcr.io/gkhankinay/postqueen-helmchart/charts/postqueen-app \
-  --version 1.1.15 -f my-values.yaml
+  --version 1.1.16 -f my-values.yaml
 ```
 
+- **1.1.16:** chart metadata only. `Chart.yaml` gains a description and the PostQueen icon, which Artifact Hub and `helm search` show. `appVersion` stays `v3.6.183`, the templates and values are unchanged, and an upgrade from 1.1.15 restarts nothing. Keep `image.tag: v3.6.183`.
 - **1.1.15:** `appVersion` names the current app release, `v3.6.183`, which also carries `v3.6.178` to `v3.6.182`. The app adds three database migrations, all additive and none of them rewriting a table: `Post.publishedAt`, the comment automation tables with two nullable columns on `Integration` and `Post`, and five review-ask columns on `User`. `db push` installs pick them up at start, and `PRISMA_MIGRATE` installs apply `20261208120000_post_published_at`, `20261208130000_comment_automations` and `20261208180000_user_review_ask`. The AI text features now call OpenAI's `gpt-6.2-sol` with your `OPENAI_API_KEY`, because OpenAI shuts down the models they used on 2027-01-14. Security changes you may notice: `NOT_SECURED: "false"` now also turns on the state check of social sign-in, as it already did for cookies, so only `"true"` turns protection off; OAuth apps in Settings → Developers accept only `https://` and `http://` redirects, checked again when a client authorizes, so an app registered with another scheme is refused until its redirect is changed; app pages and post previews (`/p/:id`) can no longer be shown inside another site, so link to them instead; a new channel is checked against the plan's channel limit when it connects, and with billing off (no Stripe) nothing is limited; reset and activation links are checked more strictly, and an activation link sent before `v3.6.0` no longer opens a session. Nobody is signed out and no channel needs reconnecting. New optional settings go under `env` or `secrets` like any other, and each stays off while unset. `AUTOMATIONS_VERIFY_TOKEN` switches on comment automations for Facebook and Instagram and is the verify token of the Meta webhooks at `<NEXT_PUBLIC_BACKEND_URL>/public/automations/facebook` and `/instagram`; `AUTOMATIONS_WEBHOOKS_ONLY: "true"` answers only the webhooks while Meta's App Review is pending. `REVIEW_ASK_URL`, an `https://` page, asks your users for a review in a banner above the calendar and at the bottom of the hourly digest email. `NEXT_PUBLIC_X_PIXEL` with `NEXT_PUBLIC_X_PIXEL_EVENTS`, and `NEXT_PUBLIC_LINKEDIN_PIXEL` with `NEXT_PUBLIC_LINKEDIN_PIXEL_EVENTS`, load the X pixel and the LinkedIn Insight Tag next to the Meta pixel; `X_PIXEL_ACCESS_TOKEN`, and `LINKEDIN_PIXEL_ACCESS_TOKEN` with `LINKEDIN_PIXEL_API_EVENTS`, send the same events from the server. Put the three tokens under `secrets`; the app's [`.env.example`](https://github.com/GkhanKINAY/postqueen-app/blob/v3.6.183/.env.example) describes each value. `SENTRY_ENVIRONMENT` now also names the environment the web app reports to Sentry under. The hourly digest email moved to a new Temporal workflow, `digestEmailWorkflowV3`. Each `digestEmailWorkflowV2` run sends what it holds at the end of its hour, then waits, empty, for a signal nothing sends. At least a day after the upgrade, once no pod runs an older image, you can end them (optional): `temporal workflow terminate --query "WorkflowType='digestEmailWorkflowV2' AND ExecutionStatus='Running'" --reason "replaced by digestEmailWorkflowV3"`, with `--namespace` set to your `TEMPORAL_NAMESPACE`. No chart value changed. Pin `image.tag: v3.6.183` when you upgrade.
 - **1.1.14:** `appVersion` named the app release `v3.6.177`, which also carries `v3.6.173` to `v3.6.176`. The app adds seven database indexes for the calendar, the media library, notifications, sign-in and the error list, and drops eight that the new ones replace or no query uses: `db push` installs pick this up at start, and `PRISMA_MIGRATE` installs apply migration `20261125150000_post_media_notification_indexes`, which runs as one transaction. On very large `Post` or `Media` tables, create the new indexes `CONCURRENTLY` under the names in that file before you upgrade, and the migration then skips them. The MCP server has 28 tools with an API key and 27 with sign-in, among them a link to connect a new channel, a channel's own analytics and replacing the media of a post that has not gone out. When the media storage does not answer in time, `v3.6.177` waits and reads the file once more before a post fails, and a media file that is gone fails the post with its own message. New optional settings go under `env` or `secrets` like any other. `EMAIL_PROVIDER: "ses"` with `SES_REGION` sends email through Amazon SES; add `SES_ACCESS_KEY` and `SES_SECRET_ACCESS_KEY`, or leave both out and the default AWS credential chain is used (`AWS_*` variables, or a role the pod or its node runs with). `SLACK_ALERT_WEBHOOK_URL` posts a Slack warning, once a day, when the TikTok accounts that posted through the install in the last 24 hours reach half of TikTok's daily cap of 300; unset, nothing is sent. No chart value changed. Pin `image.tag: v3.6.177` when you upgrade.
 - **1.1.13:** `appVersion` named the app release `v3.6.172`. Stripe.js now loads only on signed-in pages and when a payment runs, so the login page and public post previews set no Stripe cookies, and the public post preview shows the platform icon when a channel has no photo. No database change and no value changed. Pin `image.tag: v3.6.172` when you upgrade.
@@ -198,7 +199,7 @@ Two of the changes waiting for such a database are the top plan's enum value `AG
 
    ```bash
    helm upgrade postqueen oci://ghcr.io/gkhankinay/postqueen-helmchart/charts/postqueen-app \
-     --version 1.1.15 -f my-values.yaml \
+     --version 1.1.16 -f my-values.yaml \
      --set env.PRISMA_MIGRATE=true --set image.tag=v3.6.183
    ```
 
