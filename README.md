@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2563EB?labelColor=15131C" alt="License: Apache-2.0"></a>
-  <a href="charts/postqueen/Chart.yaml"><img src="https://img.shields.io/badge/chart-1.1.16-0EA5E9?labelColor=15131C&logo=helm&logoColor=white" alt="Chart version 1.1.16"></a>
+  <a href="charts/postqueen/Chart.yaml"><img src="https://img.shields.io/badge/chart-1.1.17-0EA5E9?labelColor=15131C&logo=helm&logoColor=white" alt="Chart version 1.1.17"></a>
 </p>
 
 <p align="center">
@@ -67,7 +67,7 @@
 
 ## Before you install
 
-- **Temporal is required.** PostQueen schedules and publishes through [Temporal](https://temporal.io). Set `env.TEMPORAL_ADDRESS` to your Temporal server's `host:port`. Without it, the app falls back to `localhost:7233`, the UI loads, and scheduled posts never go out.
+- **Temporal is required.** PostQueen schedules and publishes through [Temporal](https://temporal.io). Set `env.TEMPORAL_ADDRESS` to your Temporal server's `host:port`. Without it, the app falls back to `localhost:7233`, the UI loads, and scheduled posts never go out. For Temporal Cloud, or any Temporal server behind TLS, also set `env.TEMPORAL_TLS: "true"` and `secrets.TEMPORAL_API_KEY`. The namespace in `env.TEMPORAL_NAMESPACE` must exist; the app adds the search attributes it needs when it starts. PostQueen Cloud runs Temporal 1.32 with its visibility store in PostgreSQL.
 - **Real accounts need a public HTTPS domain.** Social networks send their sign-in callbacks there, so expose the release through an Ingress with TLS.
 - **Uploads need a location.** The chart sets `env.UPLOAD_DIRECTORY` to `/uploads`, where it mounts a volume. With local storage the app does not start without it.
 - **Ports differ from Docker Compose.** The Service is port 80 to container port 5000. Leave `env.FRONTEND_URL` and `env.NEXT_PUBLIC_BACKEND_URL` empty until you have that domain, then set them to it. Do not copy Compose's `localhost:4007`.
@@ -98,7 +98,7 @@ Then install it:
 
 ```bash
 helm install postqueen oci://ghcr.io/gkhankinay/postqueen-helmchart/charts/postqueen-app \
-  --version 1.1.16 -f my-values.yaml
+  --version 1.1.17 -f my-values.yaml
 ```
 
 `PRISMA_MIGRATE: "true"` is for a new, empty database. On a release that already has data, leave it out until you have followed [Switching to migrations](#switching-to-migrations).
@@ -113,6 +113,7 @@ Every key under `env` and `secrets` becomes an environment variable in the app, 
 | --- | --- | --- |
 | `env.TEMPORAL_ADDRESS` | `""` | Your Temporal server's `host:port`. Required. |
 | `env.TEMPORAL_NAMESPACE` | `default` | Temporal namespace |
+| `env.RUN_CRON` | `"true"` | Starts the recurring workflows when the app boots: the sweep that picks up posts that failed to schedule, the analytics sync and the billing checks, which do nothing without Stripe. Any value turns it on, `"false"` included; `""` turns it off. |
 | `env.FRONTEND_URL` | `""` | Public address of the app |
 | `env.NEXT_PUBLIC_BACKEND_URL` | `""` | Public API address, the same host plus `/api` |
 | `env.STORAGE_PROVIDER` | `local` | Where uploaded media is kept: `local` or `cloudflare` |
@@ -134,6 +135,7 @@ Every key under `env` and `secrets` becomes an environment variable in the app, 
 | `redis.image.repository` | `bitnamilegacy/redis` | Bundled Redis image, tag `7.4.0-debian-12-r2` |
 | `ingress.enabled` | `false` | Create an Ingress; set `ingress.hosts` and `ingress.tls` with it |
 | `extraVolumes`, `extraVolumeMounts` | `[]` | The chart mounts an `emptyDir` at `/uploads` unless you mount your own volume there |
+| `terminationGracePeriodSeconds` | `60` | How long the pod may take to stop. From app `v3.6.184` the container finishes a publish or an upload in progress before it exits, about 40 seconds at most. |
 
 [`values.yaml`](charts/postqueen/values.yaml) lists every value with its default.
 
@@ -145,9 +147,10 @@ Every key under `env` and `secrets` becomes an environment variable in the app, 
 
 ```bash
 helm upgrade postqueen oci://ghcr.io/gkhankinay/postqueen-helmchart/charts/postqueen-app \
-  --version 1.1.16 -f my-values.yaml
+  --version 1.1.17 -f my-values.yaml
 ```
 
+- **1.1.17:** two defaults change; `appVersion` stays `v3.6.183`. `env.RUN_CRON` is now `"true"`, as in the Docker Compose stack, so the app starts its recurring workflows when it boots: the hourly sweep that picks up posts of the last two days that failed to schedule, the hourly analytics sync, and the billing checks, which do nothing without Stripe. Before, none of them ran unless you set it. To keep it off, set `RUN_CRON: ""`, because `"false"` also turns it on. The pod gets `terminationGracePeriodSeconds: 60`: from app `v3.6.184` the container finishes what it is doing (a publish, an upload) for up to about 40 seconds when it is stopped, and Kubernetes' default of 30 cut that short. 1.1.17 also carries 1.1.16's metadata. The ConfigMap and the pod spec change, so the upgrade restarts the pod once: keep `image.tag: v3.6.183` pinned.
 - **1.1.16:** chart metadata only. `Chart.yaml` gains a description and the PostQueen icon, which Artifact Hub and `helm search` show. `appVersion` stays `v3.6.183`, the templates and values are unchanged, and an upgrade from 1.1.15 restarts nothing. Keep `image.tag: v3.6.183`.
 - **1.1.15:** `appVersion` names the current app release, `v3.6.183`, which also carries `v3.6.178` to `v3.6.182`. The app adds three database migrations, all additive and none of them rewriting a table: `Post.publishedAt`, the comment automation tables with two nullable columns on `Integration` and `Post`, and five review-ask columns on `User`. `db push` installs pick them up at start, and `PRISMA_MIGRATE` installs apply `20261208120000_post_published_at`, `20261208130000_comment_automations` and `20261208180000_user_review_ask`. The AI text features now call OpenAI's `gpt-6.2-sol` with your `OPENAI_API_KEY`, because OpenAI shuts down the models they used on 2027-01-14. Security changes you may notice: `NOT_SECURED: "false"` now also turns on the state check of social sign-in, as it already did for cookies, so only `"true"` turns protection off; OAuth apps in Settings → Developers accept only `https://` and `http://` redirects, checked again when a client authorizes, so an app registered with another scheme is refused until its redirect is changed; app pages and post previews (`/p/:id`) can no longer be shown inside another site, so link to them instead; a new channel is checked against the plan's channel limit when it connects, and with billing off (no Stripe) nothing is limited; reset and activation links are checked more strictly, and an activation link sent before `v3.6.0` no longer opens a session. Nobody is signed out and no channel needs reconnecting. New optional settings go under `env` or `secrets` like any other, and each stays off while unset. `AUTOMATIONS_VERIFY_TOKEN` switches on comment automations for Facebook and Instagram and is the verify token of the Meta webhooks at `<NEXT_PUBLIC_BACKEND_URL>/public/automations/facebook` and `/instagram`; `AUTOMATIONS_WEBHOOKS_ONLY: "true"` answers only the webhooks while Meta's App Review is pending. `REVIEW_ASK_URL`, an `https://` page, asks your users for a review in a banner above the calendar and at the bottom of the hourly digest email. `NEXT_PUBLIC_X_PIXEL` with `NEXT_PUBLIC_X_PIXEL_EVENTS`, and `NEXT_PUBLIC_LINKEDIN_PIXEL` with `NEXT_PUBLIC_LINKEDIN_PIXEL_EVENTS`, load the X pixel and the LinkedIn Insight Tag next to the Meta pixel; `X_PIXEL_ACCESS_TOKEN`, and `LINKEDIN_PIXEL_ACCESS_TOKEN` with `LINKEDIN_PIXEL_API_EVENTS`, send the same events from the server. Put the three tokens under `secrets`; the app's [`.env.example`](https://github.com/GkhanKINAY/postqueen-app/blob/v3.6.183/.env.example) describes each value. `SENTRY_ENVIRONMENT` now also names the environment the web app reports to Sentry under. The hourly digest email moved to a new Temporal workflow, `digestEmailWorkflowV3`. Each `digestEmailWorkflowV2` run sends what it holds at the end of its hour, then waits, empty, for a signal nothing sends. At least a day after the upgrade, once no pod runs an older image, you can end them (optional): `temporal workflow terminate --query "WorkflowType='digestEmailWorkflowV2' AND ExecutionStatus='Running'" --reason "replaced by digestEmailWorkflowV3"`, with `--namespace` set to your `TEMPORAL_NAMESPACE`. No chart value changed. Pin `image.tag: v3.6.183` when you upgrade.
 - **1.1.14:** `appVersion` named the app release `v3.6.177`, which also carries `v3.6.173` to `v3.6.176`. The app adds seven database indexes for the calendar, the media library, notifications, sign-in and the error list, and drops eight that the new ones replace or no query uses: `db push` installs pick this up at start, and `PRISMA_MIGRATE` installs apply migration `20261125150000_post_media_notification_indexes`, which runs as one transaction. On very large `Post` or `Media` tables, create the new indexes `CONCURRENTLY` under the names in that file before you upgrade, and the migration then skips them. The MCP server has 28 tools with an API key and 27 with sign-in, among them a link to connect a new channel, a channel's own analytics and replacing the media of a post that has not gone out. When the media storage does not answer in time, `v3.6.177` waits and reads the file once more before a post fails, and a media file that is gone fails the post with its own message. New optional settings go under `env` or `secrets` like any other. `EMAIL_PROVIDER: "ses"` with `SES_REGION` sends email through Amazon SES; add `SES_ACCESS_KEY` and `SES_SECRET_ACCESS_KEY`, or leave both out and the default AWS credential chain is used (`AWS_*` variables, or a role the pod or its node runs with). `SLACK_ALERT_WEBHOOK_URL` posts a Slack warning, once a day, when the TikTok accounts that posted through the install in the last 24 hours reach half of TikTok's daily cap of 300; unset, nothing is sent. No chart value changed. Pin `image.tag: v3.6.177` when you upgrade.
@@ -199,7 +202,7 @@ Two of the changes waiting for such a database are the top plan's enum value `AG
 
    ```bash
    helm upgrade postqueen oci://ghcr.io/gkhankinay/postqueen-helmchart/charts/postqueen-app \
-     --version 1.1.16 -f my-values.yaml \
+     --version 1.1.17 -f my-values.yaml \
      --set env.PRISMA_MIGRATE=true --set image.tag=v3.6.183
    ```
 
@@ -212,6 +215,9 @@ Some app releases change stored data in a way older images cannot read. After yo
 - `v3.6.89`: the plan enum rename above. Older images read and write `AGENCY`, which no longer exists.
 - `v3.6.102`: channel tokens are encrypted. Start once on your current image with `env.ENCRYPT_INTEGRATION_TOKENS: "false"`, wait for `Decrypted N stored channel token row(s)` in the log, then change the image.
 - `v3.6.109`: the post workflow `v1.0.12` starts here. Do not go below it while posts are scheduled.
+- `v3.6.186`, only once you set `X_CLIENT_ID` and `X_CLIENT_SECRET`: at start, X channels move to OAuth 2.0 tokens, which older images cannot use. Below it, every X channel has to be connected again.
+
+On `db push` (`PRISMA_MIGRATE` unset), an older image also drops, when it starts, the tables and columns that only newer releases have, with their data.
 
 `helm rollback` to an older chart revision also restores that revision's `image.tag` if you set one, so check it first. Take a database backup before every upgrade.
 
