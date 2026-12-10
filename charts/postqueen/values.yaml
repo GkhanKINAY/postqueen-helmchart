@@ -45,6 +45,12 @@ ingress:
 
 resources: {}
 
+# How long Kubernetes waits after SIGTERM before it kills the pod. From app
+# v3.6.184 the container stops in order when asked: nginx finishes its open
+# requests, then the apps finish a publish or an upload in progress, about 40
+# seconds at most. Kubernetes' own default of 30 would cut that short.
+terminationGracePeriodSeconds: 60
+
 extraContainers: []
 
 extraVolumes: []
@@ -99,7 +105,7 @@ redis:
 #
 # The published image is all-in-one: nginx on container port 5000 (Service 80)
 # fronts Next.js and NestJS in the same pod. There is no `backend` Service.
-# FRONTEND_URL and NEXT_PUBLIC_BACKEND_URL are public origins — leave them
+# FRONTEND_URL and NEXT_PUBLIC_BACKEND_URL are public origins. Leave them
 # empty until you expose the release, then set them to that HTTPS host
 # (NEXT_PUBLIC_BACKEND_URL keeps the `/api` suffix). BACKEND_INTERNAL_URL is
 # server-to-server inside the container (NestJS still listens on 3000); do not
@@ -117,10 +123,19 @@ env:
   NX_ADD_PLUGINS: "false"
   IS_GENERAL: "true"
   # Temporal powers scheduling and publishing. This chart does NOT bundle a
-  # Temporal server — point this at your own (host:port). Left unset, the app
-  # falls back to localhost:7233, which does not work inside Kubernetes.
+  # Temporal server, so point this at your own (host:port). Left unset, the
+  # app falls back to localhost:7233, which does not work inside Kubernetes.
+  # For Temporal Cloud, or any Temporal server behind TLS, add
+  # TEMPORAL_TLS: "true" here and TEMPORAL_API_KEY under `secrets`.
   TEMPORAL_ADDRESS: ""
   TEMPORAL_NAMESPACE: "default"
+  # Starts the app's recurring workflows when it boots: the hourly sweep that
+  # picks up posts that failed to schedule, the hourly analytics sync, and the
+  # billing checks, which do nothing without Stripe. The Docker Compose
+  # stack sets it too. Any value turns it on, "false" included; set it to "" to
+  # turn it off. Every pod that has it tries to start the same workflows and
+  # all but the first are refused, so more replicas do no harm.
+  RUN_CRON: "true"
   # How the app applies its database schema each time it starts.
   #   ""     (default) `prisma db push`, as in every earlier chart version.
   #   "true" `prisma migrate deploy`: an ordered, reviewable migration history,
